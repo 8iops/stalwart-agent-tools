@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/8iops/stalwart-agent-tools/internal/providerauth"
 )
 
 func TestListAndReadStayInsideAuthorizedRoot(t *testing.T) {
@@ -33,7 +35,7 @@ func TestListAndReadStayInsideAuthorizedRoot(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client, err := New(Config{Origin: server.URL, BearerToken: "token", HTTPClient: server.Client()})
+	client, err := New(Config{Origin: server.URL, Credentials: providerauth.Credentials{BearerToken: "token"}, HTTPClient: server.Client()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,5 +57,29 @@ func TestListAndReadStayInsideAuthorizedRoot(t *testing.T) {
 		if _, err = client.Read(context.Background(), href); err == nil {
 			t.Fatalf("unsafe href accepted: %s", href)
 		}
+	}
+}
+
+func TestApplicationPasswordAuthenticatesFileRequest(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		username, password, ok := r.BasicAuth()
+		if !ok || username != "aurora@re8ch.com" || password != "app_secret" {
+			t.Fatal("application password was not sent")
+		}
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, "hello")
+	}))
+	defer server.Close()
+	client, err := New(Config{
+		Origin:      server.URL,
+		Credentials: providerauth.Credentials{CredentialType: providerauth.StalwartAppPasswordV1, Username: "aurora@re8ch.com", Password: "app_secret"},
+		Roots:       []string{server.URL + "/dav/file/user/"},
+		HTTPClient:  server.Client(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = client.Read(context.Background(), "/dav/file/user/note.txt"); err != nil {
+		t.Fatal(err)
 	}
 }

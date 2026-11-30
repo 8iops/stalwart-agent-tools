@@ -233,7 +233,7 @@ func (s *Server) filesList(ctx context.Context, _ *mcp.CallToolRequest, in fileI
 	if err != nil {
 		return nil, nil, err
 	}
-	client, err := files.New(files.Config{Origin: binding.Origin, BearerToken: binding.BearerToken, Roots: binding.FileRoots})
+	client, err := files.New(files.Config{Origin: binding.Origin, Credentials: binding.Credentials(), Roots: binding.FileRoots})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -252,7 +252,7 @@ func (s *Server) filesRead(ctx context.Context, _ *mcp.CallToolRequest, in fileI
 	if err != nil {
 		return nil, nil, err
 	}
-	client, err := files.New(files.Config{Origin: binding.Origin, BearerToken: binding.BearerToken, Roots: binding.FileRoots})
+	client, err := files.New(files.Config{Origin: binding.Origin, Credentials: binding.Credentials(), Roots: binding.FileRoots})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -266,7 +266,7 @@ func (s *Server) jmap(ctx context.Context, ref string, scopes ...string) (broker
 		return broker.Binding{}, nil, err
 	}
 	allowed := map[string][]string{mail.Capability: {"Mailbox/get", "Email/query", "Email/get", "Identity/get", "Email/set", "EmailSubmission/set", "EmailSubmission/get"}, groupware.CalendarCapability: {"Calendar/get", "CalendarEvent/query", "CalendarEvent/get", "ParticipantIdentity/get", "CalendarEvent/set"}, groupware.ContactsCapability: {"AddressBook/get", "ContactCard/query", "ContactCard/get"}}
-	client, err := jmap.New(jmap.Config{Origin: binding.Origin, BearerToken: binding.BearerToken, AllowedMethods: allowed})
+	client, err := jmap.New(jmap.Config{Origin: binding.Origin, Credentials: binding.Credentials(), AllowedMethods: allowed})
 	if err != nil {
 		return broker.Binding{}, nil, err
 	}

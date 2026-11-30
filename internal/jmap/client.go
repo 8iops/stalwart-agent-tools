@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/8iops/stalwart-agent-tools/internal/providerauth"
 )
 
 const (
@@ -25,7 +27,7 @@ var identifierPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 type Config struct {
 	Origin           string
-	BearerToken      string
+	Credentials      providerauth.Credentials
 	AllowedMethods   map[string][]string
 	HTTPClient       *http.Client
 	MaxRequestBytes  int64
@@ -34,7 +36,7 @@ type Config struct {
 
 type Client struct {
 	origin           *url.URL
-	bearerToken      string
+	credentials      providerauth.Credentials
 	allowedMethods   map[string]map[string]bool
 	httpClient       *http.Client
 	maxRequestBytes  int64
@@ -115,8 +117,8 @@ func New(config Config) (*Client, error) {
 	}
 	origin.Path = ""
 
-	if config.BearerToken == "" || strings.ContainsAny(config.BearerToken, "\r\n") {
-		return nil, errors.New("provider bearer credential is required")
+	if config.Credentials.Validate() != nil {
+		return nil, errors.New("provider credential is required")
 	}
 	allowed := map[string]map[string]bool{}
 	for capability, methods := range config.AllowedMethods {
@@ -160,7 +162,7 @@ func New(config Config) (*Client, error) {
 
 	return &Client{
 		origin:           origin,
-		bearerToken:      config.BearerToken,
+		credentials:      config.Credentials,
 		allowedMethods:   allowed,
 		httpClient:       httpClient,
 		maxRequestBytes:  maxRequest,
@@ -344,7 +346,7 @@ func (c *Client) request(ctx context.Context, method, target string, payload []b
 	if err != nil {
 		return nil, nil, errors.New("build provider request")
 	}
-	req.Header.Set("Authorization", "Bearer "+c.bearerToken)
+	c.credentials.Apply(req)
 	req.Header.Set("Accept", "application/json")
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")

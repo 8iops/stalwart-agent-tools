@@ -65,6 +65,33 @@ func TestProjectedWorkloadTokenReloads(t *testing.T) {
 	}
 }
 
+func TestResolveAcceptsOnlyReviewedApplicationPassword(t *testing.T) {
+	response := `{"connectionRef":"collaboration://owned","origin":"https://mail.example","credentialType":"stalwart-app-password-v1","username":"aurora@re8ch.com","password":"app_secret","accountId":"account","scopes":["mail.send"],"expiresAt":%q}`
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, response, time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
+	}))
+	defer server.Close()
+	client, err := New(server.URL+"/v1/collaboration/resolve", "workload-token", server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := WithInvocationToken(context.Background(), "invocation-token")
+	binding, err := client.Resolve(ctx, "collaboration://owned", "mail.send")
+	if err != nil || binding.Username != "aurora@re8ch.com" || binding.Password != "app_secret" || binding.BearerToken != "" {
+		t.Fatalf("application password was not resolved: %#v %v", binding, err)
+	}
+	for _, credentials := range []string{
+		`"bearerToken":"provider-token","credentialType":"stalwart-app-password-v1","username":"aurora@re8ch.com","password":"app_secret"`,
+		`"credentialType":"stalwart-app-password-v1","username":"aurora@re8ch.com","password":"primary-password"`,
+		`"username":"aurora@re8ch.com","password":"app_secret"`,
+	} {
+		response = `{"connectionRef":"collaboration://owned","origin":"https://mail.example",` + credentials + `,"accountId":"account","scopes":["mail.send"],"expiresAt":%q}`
+		if _, err = client.Resolve(ctx, "collaboration://owned", "mail.send"); err == nil || strings.Contains(err.Error(), "app_secret") {
+			t.Fatalf("unsafe broker authentication was accepted or leaked: %v", err)
+		}
+	}
+}
+
 func TestResolveRejectsUnsafeInputsAndRedirects(t *testing.T) {
 	client, err := New("https://broker.example/v1/collaboration/resolve", "token", nil)
 	if err != nil {

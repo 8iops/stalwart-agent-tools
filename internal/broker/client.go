@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/8iops/stalwart-agent-tools/internal/providerauth"
 )
 
 const maxResponse = 64 << 10
@@ -39,13 +41,20 @@ func NewFromTokenFile(endpoint, tokenFile string, httpClient *http.Client) (*Cli
 }
 
 type Binding struct {
-	ConnectionRef string    `json:"connectionRef"`
-	Origin        string    `json:"origin"`
-	BearerToken   string    `json:"bearerToken"`
-	AccountID     string    `json:"accountId"`
-	Scopes        []string  `json:"scopes"`
-	FileRoots     []string  `json:"fileRoots"`
-	ExpiresAt     time.Time `json:"expiresAt"`
+	ConnectionRef  string    `json:"connectionRef"`
+	Origin         string    `json:"origin"`
+	BearerToken    string    `json:"bearerToken"`
+	Username       string    `json:"username"`
+	Password       string    `json:"password"`
+	CredentialType string    `json:"credentialType"`
+	AccountID      string    `json:"accountId"`
+	Scopes         []string  `json:"scopes"`
+	FileRoots      []string  `json:"fileRoots"`
+	ExpiresAt      time.Time `json:"expiresAt"`
+}
+
+func (b Binding) Credentials() providerauth.Credentials {
+	return providerauth.Credentials{BearerToken: b.BearerToken, Username: b.Username, Password: b.Password, CredentialType: b.CredentialType}
 }
 
 type resolveRequest struct {
@@ -143,7 +152,7 @@ func (c *Client) Resolve(ctx context.Context, connectionRef string, requiredScop
 		return Binding{}, errors.New("invalid binding broker response")
 	}
 	var binding Binding
-	if json.Unmarshal(raw, &binding) != nil || binding.ConnectionRef != connectionRef || binding.Origin == "" || binding.BearerToken == "" || binding.AccountID == "" || !binding.ExpiresAt.After(time.Now()) {
+	if json.Unmarshal(raw, &binding) != nil || binding.ConnectionRef != connectionRef || binding.Origin == "" || binding.AccountID == "" || !binding.ExpiresAt.After(time.Now()) || binding.Credentials().Validate() != nil {
 		return Binding{}, errors.New("binding broker returned incomplete or expired binding")
 	}
 	granted := map[string]bool{}

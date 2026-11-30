@@ -53,7 +53,12 @@ The MCP bearer is a short-lived, downscoped invocation JWT issued for the
 authenticated tenant, subject, tool, binding, audience and scopes. The runtime
 forwards it to the broker for cryptographic verification. The broker accepts
 only opaque `collaboration://` references and returns short-lived provider
-material to this workload, never to an MCP caller. The
+material to this workload, never to an MCP caller. Provider authentication is
+exactly one of an OAuth bearer or a broker-held native Stalwart application
+password; mixed, partial, unknown, and primary-password-shaped material is
+rejected before any provider request. Application passwords are applied as
+HTTP Basic authentication only to the reviewed same-origin JMAP and DAV
+endpoints. The
 runtime publishes mail query/read/send, calendar query/respond, contacts,
 files, and capability probes in one image.
 

@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/8iops/stalwart-agent-tools/internal/providerauth"
 )
 
 const mailCapability = "urn:ietf:params:jmap:mail"
@@ -18,7 +20,7 @@ func newTestClient(t *testing.T, handler http.Handler, responseLimit int64) (*Cl
 	server := httptest.NewTLSServer(handler)
 	client, err := New(Config{
 		Origin:           server.URL,
-		BearerToken:      "test-provider-token",
+		Credentials:      providerauth.Credentials{BearerToken: "test-provider-token"},
 		HTTPClient:       server.Client(),
 		MaxResponseBytes: responseLimit,
 		AllowedMethods:   map[string][]string{mailCapability: {"Email/get"}},
@@ -81,6 +83,37 @@ func TestDiscoverAndCallRegisteredMethod(t *testing.T) {
 	}
 }
 
+func TestApplicationPasswordAuthenticatesJMAP(t *testing.T) {
+	var server *httptest.Server
+	server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		username, password, ok := r.BasicAuth()
+		if !ok || username != "aurora@re8ch.com" || password != "app_secret" {
+			t.Fatal("application password was not sent")
+		}
+		if r.URL.Path == "/jmap/session" {
+			fmt.Fprint(w, session(server.URL))
+			return
+		}
+		fmt.Fprint(w, `{"methodResponses":[["Email/get",{"state":"s1","list":[]},"c1"]]}`)
+	}))
+	defer server.Close()
+	client, err := New(Config{
+		Origin:         server.URL,
+		Credentials:    providerauth.Credentials{CredentialType: providerauth.StalwartAppPasswordV1, Username: "aurora@re8ch.com", Password: "app_secret"},
+		HTTPClient:     server.Client(),
+		AllowedMethods: map[string][]string{mailCapability: {"Email/get"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = client.Discover(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = client.Call(context.Background(), mailCapability, "Email/get", map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRejectsCrossOriginSessionEndpoint(t *testing.T) {
 	client, server := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, `{"capabilities":{"x":{}},"accounts":{"a":{}},"apiUrl":"https://evil.example/jmap"}`)
@@ -136,7 +169,7 @@ func TestBoundsProviderResponseAndDoesNotLeakToken(t *testing.T) {
 func TestBoundsTypedRequest(t *testing.T) {
 	client, err := New(Config{
 		Origin:          "https://mail.example",
-		BearerToken:     "token",
+		Credentials:     providerauth.Credentials{BearerToken: "token"},
 		MaxRequestBytes: 32,
 		AllowedMethods:  map[string][]string{mailCapability: {"Email/get"}},
 	})
@@ -176,10 +209,10 @@ func TestNormalizesJMAPMethodError(t *testing.T) {
 
 func TestRejectsUnreviewedOriginAndCredentialInjection(t *testing.T) {
 	for _, config := range []Config{
-		{Origin: "http://mail.example", BearerToken: "token", AllowedMethods: map[string][]string{"x": {"Y/get"}}},
-		{Origin: "https://user@mail.example", BearerToken: "token", AllowedMethods: map[string][]string{"x": {"Y/get"}}},
-		{Origin: "https://mail.example/unreviewed", BearerToken: "token", AllowedMethods: map[string][]string{"x": {"Y/get"}}},
-		{Origin: "https://mail.example", BearerToken: "token\r\ninjected", AllowedMethods: map[string][]string{"x": {"Y/get"}}},
+		{Origin: "http://mail.example", Credentials: providerauth.Credentials{BearerToken: "token"}, AllowedMethods: map[string][]string{"x": {"Y/get"}}},
+		{Origin: "https://user@mail.example", Credentials: providerauth.Credentials{BearerToken: "token"}, AllowedMethods: map[string][]string{"x": {"Y/get"}}},
+		{Origin: "https://mail.example/unreviewed", Credentials: providerauth.Credentials{BearerToken: "token"}, AllowedMethods: map[string][]string{"x": {"Y/get"}}},
+		{Origin: "https://mail.example", Credentials: providerauth.Credentials{BearerToken: "token\r\ninjected"}, AllowedMethods: map[string][]string{"x": {"Y/get"}}},
 	} {
 		if _, err := New(config); err == nil {
 			t.Fatalf("unsafe config was accepted: %#v", config)
@@ -214,7 +247,7 @@ func TestBatchEncodesReviewedResultReference(t *testing.T) {
 	server = httptest.NewTLSServer(handler)
 	defer server.Close()
 	client, err := New(Config{
-		Origin: server.URL, BearerToken: "token", HTTPClient: server.Client(),
+		Origin: server.URL, Credentials: providerauth.Credentials{BearerToken: "token"}, HTTPClient: server.Client(),
 		AllowedMethods: map[string][]string{mailCapability: {"Email/set", "EmailSubmission/set"}},
 	})
 	if err != nil {
@@ -233,7 +266,7 @@ func TestBatchEncodesReviewedResultReference(t *testing.T) {
 }
 
 func TestBatchRejectsInvalidCallsBeforeProvider(t *testing.T) {
-	client, err := New(Config{Origin: "https://mail.example", BearerToken: "token", AllowedMethods: map[string][]string{mailCapability: {"Email/set", "EmailSubmission/set"}}})
+	client, err := New(Config{Origin: "https://mail.example", Credentials: providerauth.Credentials{BearerToken: "token"}, AllowedMethods: map[string][]string{mailCapability: {"Email/set", "EmailSubmission/set"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +294,7 @@ func TestBatchReturnsAttributedPartialMethodError(t *testing.T) {
 		fmt.Fprint(w, `{"methodResponses":[["Email/get",{"list":[]},"read"],["error",{"type":"notFound","description":"missing"},"read2"]]}`)
 	}))
 	defer server.Close()
-	client, err := New(Config{Origin: server.URL, BearerToken: "token", HTTPClient: server.Client(), AllowedMethods: map[string][]string{mailCapability: {"Email/get"}}})
+	client, err := New(Config{Origin: server.URL, Credentials: providerauth.Credentials{BearerToken: "token"}, HTTPClient: server.Client(), AllowedMethods: map[string][]string{mailCapability: {"Email/get"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +320,7 @@ func TestBatchRejectsResponseReordering(t *testing.T) {
 		fmt.Fprint(w, `{"methodResponses":[["Email/get",{},"b"],["Email/get",{},"a"]]}`)
 	}))
 	defer server.Close()
-	client, _ := New(Config{Origin: server.URL, BearerToken: "token", HTTPClient: server.Client(), AllowedMethods: map[string][]string{mailCapability: {"Email/get"}}})
+	client, _ := New(Config{Origin: server.URL, Credentials: providerauth.Credentials{BearerToken: "token"}, HTTPClient: server.Client(), AllowedMethods: map[string][]string{mailCapability: {"Email/get"}}})
 	if _, err := client.Discover(context.Background()); err != nil {
 		t.Fatal(err)
 	}

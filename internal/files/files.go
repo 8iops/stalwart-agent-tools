@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/8iops/stalwart-agent-tools/internal/providerauth"
 )
 
 const (
@@ -25,16 +27,16 @@ const (
 
 type Config struct {
 	Origin      string
-	BearerToken string
+	Credentials providerauth.Credentials
 	Roots       []string
 	HTTPClient  *http.Client
 }
 
 type Client struct {
-	origin *url.URL
-	token  string
-	roots  []*url.URL
-	http   *http.Client
+	origin      *url.URL
+	credentials providerauth.Credentials
+	roots       []*url.URL
+	http        *http.Client
 }
 
 type Entry struct {
@@ -85,11 +87,11 @@ func New(config Config) (*Client, error) {
 	if err != nil || origin.Scheme != "https" || origin.Host == "" || origin.User != nil || origin.RawQuery != "" || origin.Fragment != "" || (origin.Path != "" && origin.Path != "/") {
 		return nil, errors.New("reviewed HTTPS file origin is required")
 	}
-	if config.BearerToken == "" || strings.ContainsAny(config.BearerToken, "\r\n") {
+	if config.Credentials.Validate() != nil {
 		return nil, errors.New("provider credential is required")
 	}
 	origin.Path = ""
-	client := &Client{origin: origin, token: config.BearerToken}
+	client := &Client{origin: origin, credentials: config.Credentials}
 	for _, raw := range config.Roots {
 		root, rootErr := client.sameOrigin(raw)
 		if rootErr != nil || !strings.HasPrefix(root.Path, "/dav/file/") || !strings.HasSuffix(root.Path, "/") {
@@ -322,7 +324,7 @@ func (c *Client) request(ctx context.Context, method string, target *url.URL, pa
 	if err != nil {
 		return nil, nil, errors.New("build provider file request")
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
+	c.credentials.Apply(req)
 	for key, value := range headers {
 		req.Header.Set(key, value)
 	}

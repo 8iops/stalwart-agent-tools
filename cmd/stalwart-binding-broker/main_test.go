@@ -98,6 +98,18 @@ func TestResolver(t *testing.T) {
 	files[bindingsPath] = enc([]grant{grant1})
 	c.Scopes = []string{"calendar.read", "calendar.subscribe"}
 	call(c, "replacement", 200)
+	expired := grant1
+	expired.Binding.ExpiresAt = now.Add(-time.Minute)
+	files[bindingsPath] = enc([]grant{expired})
+	call(c, "replacement", 403)
+	files[bindingsPath] = enc([]grant{grant1})
+	other, e := rsa.GenerateKey(rand.Reader, 2048)
+	if e != nil {
+		t.Fatal(e)
+	}
+	a.JWKS.Keys[0].Key = &other.PublicKey
+	files[authorityPath] = enc(a)
+	call(c, "replacement", 403)
 	delete(files, authorityPath)
 	call(c, "replacement", 403)
 }

@@ -52,6 +52,24 @@
       "requires": ["binding", "resource-ownership"]
     },
     {
+      "id": "contacts.write",
+      "surface": "user",
+      "scope": "contacts.write",
+      "mode": "write",
+      "providerMethods": ["AddressBook/get", "ContactCard/get", "ContactCard/set"],
+      "requires": ["binding", "resource-ownership", "preview", "expected-state", "idempotency", "read-back"],
+      "outcome": "effective-state-verified"
+    },
+    {
+      "id": "calendar.subscribe",
+      "surface": "user",
+      "scope": "calendar.subscribe",
+      "mode": "write",
+      "providerMethods": ["Calendar/get", "Calendar/set"],
+      "requires": ["binding", "resource-ownership", "preview", "expected-state", "idempotency", "read-back"],
+      "outcome": "effective-state-verified"
+    },
+    {
       "id": "files.read",
       "surface": "user",
       "scope": "files.read",

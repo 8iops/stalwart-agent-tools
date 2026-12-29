@@ -42,7 +42,7 @@ func TestMCPPublishesFullUserSurfaceWithTypedSchemas(t *testing.T) {
 		if !json.Valid(raw) {
 			t.Fatalf("tool %s has invalid schema", tool.Name)
 		}
-		if tool.Name == "mail_send" || tool.Name == "calendar_respond" {
+		if tool.Name == "calendar_subscribe" || tool.Name == "contacts_write" || tool.Name == "mail_send" || tool.Name == "calendar_respond" {
 			if tool.Annotations == nil || tool.Annotations.ReadOnlyHint || !tool.Annotations.IdempotentHint {
 				t.Fatalf("write annotations missing for %s", tool.Name)
 			}
@@ -51,7 +51,7 @@ func TestMCPPublishesFullUserSurfaceWithTypedSchemas(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := []string{"calendar_query", "calendar_respond", "collaboration_capabilities", "contacts_query", "files_list", "files_read", "mail_query", "mail_read", "mail_send"}
+	want := []string{"calendar_query", "calendar_respond", "calendar_subscribe", "collaboration_capabilities", "contacts_query", "contacts_write", "files_list", "files_read", "mail_query", "mail_read", "mail_send"}
 	for i := range want {
 		if names[i] != want[i] {
 			t.Fatalf("unexpected tools: %#v", names)

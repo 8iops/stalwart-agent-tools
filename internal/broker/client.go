@@ -108,7 +108,7 @@ func reviewedBrokerEndpoint(target *url.URL) bool {
 	// Workload and invocation tokens authenticate this namespace-local hop.
 	// Keep the plaintext exception exact: it must not become a general HTTP
 	// credential-forwarding path.
-	return target.Scheme == "http" && target.Host == "tenant-api.tenant-infrastructure.svc.cluster.local"
+	return target.Scheme == "http" && (target.Host == "tenant-api.tenant-infrastructure.svc.cluster.local" || target.Host == "127.0.0.1:18748")
 }
 
 func (c *Client) Resolve(ctx context.Context, connectionRef string, requiredScopes ...string) (Binding, error) {
@@ -191,7 +191,7 @@ func validRef(ref string) bool {
 
 func allowedScope(scope string) bool {
 	switch scope {
-	case "mail.read", "mail.send", "calendar.read", "calendar.respond", "contacts.read", "files.read":
+	case "mail.read", "mail.send", "calendar.read", "calendar.respond", "contacts.write", "calendar.subscribe", "contacts.read", "files.read":
 		return true
 	default:
 		return false

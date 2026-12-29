@@ -130,3 +130,15 @@ func TestNewAcceptsOnlyExactInClusterPlaintextBroker(t *testing.T) {
 		}
 	}
 }
+
+func TestSidecarBrokerEndpoint(t *testing.T) {
+	const path = "/v1/collaboration/resolve"
+	if _, err := New("http://127.0.0.1:18748"+path, "token", nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, host := range []string{"127.0.0.1:18749", "localhost:18748", "127.0.0.1:18748.example.org", "0.0.0.0:18748"} {
+		if _, err := New("http://"+host+path, "token", nil); err == nil {
+			t.Fatalf("accepted unapproved broker %s", host)
+		}
+	}
+}

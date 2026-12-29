@@ -43,7 +43,7 @@ Initial delivery is tracked in
 health endpoints at `/healthz` and `/readyz`. It requires:
 
 - `BINDING_BROKER_URL`: the reviewed HTTPS endpoint, or the exact
-  `tenant-api.tenant-infrastructure.svc.cluster.local` in-cluster broker, at
+  `tenant-api.tenant-infrastructure.svc.cluster.local` in-cluster broker or the local broker sidecar at `127.0.0.1:18748`, at
   `/v1/collaboration/resolve`;
 - optional `BINDING_BROKER_TOKEN_FILE`, defaulting to the rotating projected
   ServiceAccount token at `/var/run/secrets/tokens/stalwart-binding-broker`;
@@ -65,3 +65,20 @@ files, and capability probes in one image.
 Migration is additive. Existing tenant-mcp collaboration tools remain live
 during shadow comparison and rollback soak; they are not disabled merely
 because this image deploys successfully.
+
+### Directory and shared calendar changes
+
+* `contacts_write` requires `contacts.read` and `contacts.write`. Supply
+  `connectionRef`, `addressBookId`, `fullName`, and `email`. Pass `contactId`
+  to update a card in exactly that address book. Keep the verified ID for
+  subsequent updates. Select the business directory explicitly. An address
+  book ID is not evidence that a record is a business contact.
+* `calendar_subscribe` requires `calendar.read` and `calendar.subscribe`.
+  Supply `connectionRef` and a visible `calendarId`. This sets the caller's
+  subscription on an existing JMAP calendar. A separate publisher must
+  populate that calendar with project events.
+
+Preview first, then repeat identical input with `apply: true`, the returned
+`expectedState` and `planHash`, and a unique `idempotencyKey`. Receipts are
+process-local. After an uncertain result, restart, or failover, query the
+target before retrying. Do not treat a rejected write as a successful sync.

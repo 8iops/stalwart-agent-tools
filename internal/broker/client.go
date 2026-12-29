@@ -40,17 +40,24 @@ func NewFromTokenFile(endpoint, tokenFile string, httpClient *http.Client) (*Cli
 	return client, nil
 }
 
+// SharedCalendar is a custodial projection, never a caller-provided target.
+type SharedCalendar struct {
+	AccountID  string `json:"accountId"`
+	CalendarID string `json:"calendarId"`
+}
+
 type Binding struct {
-	ConnectionRef  string    `json:"connectionRef"`
-	Origin         string    `json:"origin"`
-	BearerToken    string    `json:"bearerToken"`
-	Username       string    `json:"username"`
-	Password       string    `json:"password"`
-	CredentialType string    `json:"credentialType"`
-	AccountID      string    `json:"accountId"`
-	Scopes         []string  `json:"scopes"`
-	FileRoots      []string  `json:"fileRoots"`
-	ExpiresAt      time.Time `json:"expiresAt"`
+	SharedCalendars []SharedCalendar `json:"sharedCalendars,omitempty"`
+	ConnectionRef   string           `json:"connectionRef"`
+	Origin          string           `json:"origin"`
+	BearerToken     string           `json:"bearerToken"`
+	Username        string           `json:"username"`
+	Password        string           `json:"password"`
+	CredentialType  string           `json:"credentialType"`
+	AccountID       string           `json:"accountId"`
+	Scopes          []string         `json:"scopes"`
+	FileRoots       []string         `json:"fileRoots"`
+	ExpiresAt       time.Time        `json:"expiresAt"`
 }
 
 func (b Binding) Credentials() providerauth.Credentials {

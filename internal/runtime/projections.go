@@ -64,8 +64,14 @@ func (s *Server) calendarSubscribe(ctx context.Context, _ *mcp.CallToolRequest, 
 	if e != nil {
 		return nil, nil, e
 	}
-	p := projection{Account: b.AccountID, Origin: b.Origin, Kind: "Calendar", Capability: groupware.CalendarCapability, ID: in.CalendarID}
+	p, e := calendarProjection(b, in.CalendarID)
+	if e != nil {
+		return nil, nil, e
+	}
 	out, e := s.project(ctx, c, p, in.ChangeInput)
+	if e == nil && len(b.SharedCalendars) > 0 {
+		out["id"] = in.CalendarID
+	}
 	return nil, out, e
 }
 func (p projection) get(ctx context.Context, c groupware.Caller, kind, id string) (resource, string, error) {
@@ -74,7 +80,11 @@ func (p projection) get(ctx context.Context, c groupware.Caller, kind, id string
 		ids = append(ids, id)
 	}
 	args := object{"accountId": p.Account, "ids": ids}
-	if kind == "ContactCard" {
+	if kind == "Calendar" {
+		args["properties"] = []string{"id", "myRights", "isSubscribed"}
+	} else if kind == "AddressBook" {
+		args["properties"] = []string{"id", "myRights"}
+	} else if kind == "ContactCard" {
 		args["properties"] = []string{"id", "addressBookIds", "name", "emails"}
 	}
 	raw, e := c.Call(ctx, p.Capability, kind+"/get", args)

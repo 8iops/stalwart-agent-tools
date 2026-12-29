@@ -167,6 +167,13 @@ func (s *Server) calendarQuery(ctx context.Context, _ *mcp.CallToolRequest, in q
 	if err != nil {
 		return nil, nil, err
 	}
+	if len(binding.SharedCalendars) > 0 {
+		if in.Action != "list" {
+			return nil, nil, errors.New("shared calendar metadata only")
+		}
+		items, err := sharedList(ctx, client, binding)
+		return nil, map[string]any{"items": items, "untrustedContent": true}, err
+	}
 	service, _ := groupware.New(client, binding.AccountID)
 	switch in.Action {
 	case "list":

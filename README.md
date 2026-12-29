@@ -43,7 +43,7 @@ Initial delivery is tracked in
 health endpoints at `/healthz` and `/readyz`. It requires:
 
 - `BINDING_BROKER_URL`: the reviewed HTTPS endpoint, or the exact
-  `tenant-api.tenant-infrastructure.svc.cluster.local` in-cluster broker, at
+  `tenant-api.tenant-infrastructure.svc.cluster.local` in-cluster broker or the local broker sidecar at `127.0.0.1:18748`, at
   `/v1/collaboration/resolve`;
 - optional `BINDING_BROKER_TOKEN_FILE`, defaulting to the rotating projected
   ServiceAccount token at `/var/run/secrets/tokens/stalwart-binding-broker`;

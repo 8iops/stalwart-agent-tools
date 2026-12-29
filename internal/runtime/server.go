@@ -19,12 +19,13 @@ type Resolver interface {
 }
 
 type Server struct {
-	resolver       Resolver
-	mailPlans      sync.Map
-	responsePlans  sync.Map
-	mailWrites     *mail.MemoryIdempotencyStore
-	responseWrites *memoryResponseStore
-	now            func() time.Time
+	resolver         Resolver
+	projectionWrites sync.Map
+	mailPlans        sync.Map
+	responsePlans    sync.Map
+	mailWrites       *mail.MemoryIdempotencyStore
+	responseWrites   *memoryResponseStore
+	now              func() time.Time
 }
 
 type planEntry[T any] struct {
@@ -96,6 +97,8 @@ func (s *Server) MCP() *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{Name: "calendar_query", Description: "List calendars, query a bounded window, or read one event.", Annotations: readOnly}, s.calendarQuery)
 	mcp.AddTool(server, &mcp.Tool{Name: "calendar_respond", Description: "Preview or idempotently respond to an invitation owned by the bound attendee.", Annotations: write}, s.calendarRespond)
 	mcp.AddTool(server, &mcp.Tool{Name: "contacts_query", Description: "List address books, search contacts, or read one contact.", Annotations: readOnly}, s.contactsQuery)
+	mcp.AddTool(server, &mcp.Tool{Name: "contacts_write", Description: "Preview a business contact create or update. Repeat the same fields with apply, expectedState, planHash and idempotencyKey to submit.", Annotations: write}, s.contactsWrite)
+	mcp.AddTool(server, &mcp.Tool{Name: "calendar_subscribe", Description: "Subscribe to a visible calendar by ID. Preview then repeat with apply, expectedState, planHash and idempotencyKey.", Annotations: write}, s.calendarSubscribe)
 	mcp.AddTool(server, &mcp.Tool{Name: "files_list", Description: "List one bounded authorized WebDAV collection.", Annotations: readOnly}, s.filesList)
 	mcp.AddTool(server, &mcp.Tool{Name: "files_read", Description: "Read one bounded UTF-8 file from an authorized WebDAV collection.", Annotations: readOnly}, s.filesRead)
 	return server
@@ -265,7 +268,7 @@ func (s *Server) jmap(ctx context.Context, ref string, scopes ...string) (broker
 	if err != nil {
 		return broker.Binding{}, nil, err
 	}
-	allowed := map[string][]string{mail.Capability: {"Mailbox/get", "Email/query", "Email/get", "Identity/get", "Email/set", "EmailSubmission/set", "EmailSubmission/get"}, groupware.CalendarCapability: {"Calendar/get", "CalendarEvent/query", "CalendarEvent/get", "ParticipantIdentity/get", "CalendarEvent/set"}, groupware.ContactsCapability: {"AddressBook/get", "ContactCard/query", "ContactCard/get"}}
+	allowed := map[string][]string{mail.Capability: {"Mailbox/get", "Email/query", "Email/get", "Identity/get", "Email/set", "EmailSubmission/set", "EmailSubmission/get"}, groupware.CalendarCapability: {"Calendar/set", "Calendar/get", "CalendarEvent/query", "CalendarEvent/get", "ParticipantIdentity/get", "CalendarEvent/set"}, groupware.ContactsCapability: {"ContactCard/set", "AddressBook/get", "ContactCard/query", "ContactCard/get"}}
 	client, err := jmap.New(jmap.Config{Origin: binding.Origin, Credentials: binding.Credentials(), AllowedMethods: allowed})
 	if err != nil {
 		return broker.Binding{}, nil, err

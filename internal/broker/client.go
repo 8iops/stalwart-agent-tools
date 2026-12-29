@@ -191,7 +191,7 @@ func validRef(ref string) bool {
 
 func allowedScope(scope string) bool {
 	switch scope {
-	case "mail.read", "mail.send", "calendar.read", "calendar.respond", "contacts.read", "files.read":
+	case "mail.read", "mail.send", "calendar.read", "calendar.respond", "contacts.write", "calendar.subscribe", "contacts.read", "files.read":
 		return true
 	default:
 		return false

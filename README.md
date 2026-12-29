@@ -82,3 +82,33 @@ Preview first, then repeat identical input with `apply: true`, the returned
 `expectedState` and `planHash`, and a unique `idempotencyKey`. Receipts are
 process-local. After an uncertain result, restart, or failover, query the
 target before retrying. Do not treat a rejected write as a successful sync.
+
+### Pod-local binding resolver
+
+The provider image includes a separate `/stalwart-binding-broker` process.
+Run it only as a sidecar of this provider. Point the MCP process's
+`BINDING_BROKER_URL` at `http://127.0.0.1:18748/v1/collaboration/resolve`.
+Both containers mount the same short-lived Pod token projected for
+`stalwart-binding-broker` at `/var/run/secrets/tokens/stalwart-binding-broker`.
+The sidecar compares the presented token with the current projection and
+verifies the Biziops invocation JWT with operator-pinned public signing keys.
+It does not require access to Kubernetes Secrets APIs.
+
+Mount the following two files under `/var/run/stalwart-custody` only for
+the sidecar, using a projected directory so rotations reach the process.
+
+* `authority.json` contains `Issuer`, `Audience`, `Owner`, `Tool`, `Origin`
+  and a public `JWKS` object. Use the issuer, provider audience, owner and
+  tool from the approved publication and the reviewed Atlantic HTTPS origin.
+* `bindings.json` is the custody authority's private array of `Tenant`,
+  `Subject` and `Binding` records. Each Binding follows the existing broker
+  response schema in `internal/broker/client.go`. Missing, duplicate, expired
+  or withdrawn entries deny access. An empty array grants nothing.
+  Never check this projection into Git or expose it to 8i.
+
+The issuer checks live membership and delegated connection scopes at issuance.
+Custody must remove withdrawn entries promptly. Pending projection propagation,
+an already issued JWT remains usable until expiry, at most five minutes.
+This sidecar cannot issue consent, adopt a mailbox or change the rights of its
+Stalwart credential. A working deployment requires a separate authorized
+custody projection and a valid issuer token for each subject.
